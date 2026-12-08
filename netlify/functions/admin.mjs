@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { connectLambda, getStore } from '@netlify/blobs';
+import { extractResumeDetails, ResumeParseError } from './resume-extraction.mjs';
 
 const COOKIE = 'portfolio_admin';
 const WEEK = 7 * 24 * 60 * 60;
@@ -132,6 +133,9 @@ function applyContactEmail(data) {
 
 function cleanData(input) {
   const data = input && typeof input === 'object' ? input : {};
+  const details = data.resume_details && typeof data.resume_details === 'object'
+    ? data.resume_details
+    : null;
   return applyContactEmail({
     personal_info: {
       name: (data.personal_info?.name || '').trim(),
@@ -142,9 +146,21 @@ function cleanData(input) {
       phone: (data.personal_info?.phone || '').trim(),
       profile_image: (data.personal_info?.profile_image || '').trim(),
       resume: (data.personal_info?.resume || '').trim(),
+      languages: (data.personal_info?.languages || '').trim(),
     },
+    resume_details: details ? {
+      name: String(details.name || '').slice(0, 120),
+      title: String(details.title || '').slice(0, 160),
+      email: String(details.email || '').slice(0, 160),
+      phone: String(details.phone || '').slice(0, 60),
+      sections: Array.isArray(details.sections) ? details.sections.slice(0, 15).map((section) => ({
+        heading: String(section.heading || '').slice(0, 80),
+        lines: Array.isArray(section.lines) ? section.lines.slice(0, 100).map((line) => String(line).slice(0, 500)) : [],
+      })) : [],
+    } : null,
     skills: Array.isArray(data.skills) ? data.skills : [],
     education: Array.isArray(data.education) ? data.education : [],
+    internships: Array.isArray(data.internships) ? data.internships : [],
     projects: Array.isArray(data.projects) ? data.projects : [],
     social_links: Array.isArray(data.social_links) ? data.social_links : [],
   });
@@ -192,6 +208,61 @@ export async function handler(event) {
     if (method === 'GET' && action === 'data') {
       const data = await blobs.get('data', { type: 'json' });
       return json(200, { data: data || null });
+    }
+
+    if (method === 'POST' && action === 'upload_resume') {
+      const body = parseBody(event);
+      const filename = typeof body.filename === 'string' ? body.filename : '';
+      const extension = filename.toLowerCase().match(/\.(pdf|docx|doc)$/)?.[1];
+      const content = typeof body.content === 'string' ? body.content : '';
+      if (!extension || content.length > Math.ceil((4 * 1024 * 1024) / 3) * 4
+        || !/^[A-Za-z0-9+/]*={0,2}$/.test(content)) {
+        return json(400, { error: 'Automatic details updates support PDF, DOC, or DOCX files.' });
+      }
+      const file = Buffer.from(content, 'base64');
+      if (!file.length || file.length > 4 * 1024 * 1024) {
+        return json(400, { error: 'Resume must be under 4 MB.' });
+      }
+      const signatureMatches = {
+        pdf: file.subarray(0, 5).toString() === '%PDF-',
+        docx: file.subarray(0, 2).toString() === 'PK',
+        doc: file.subarray(0, 8).equals(Buffer.from('d0cf11e0a1b11ae1', 'hex')),
+      }[extension];
+      if (!signatureMatches) {
+        return json(400, { error: 'The file contents do not match the selected resume format.' });
+      }
+      let details;
+      try {
+        details = await extractResumeDetails(file, extension);
+      } catch (error) {
+        if (error instanceof ResumeParseError) {
+          return json(422, { error: error.message });
+        }
+        throw error;
+      }
+      const contentType = {
+        pdf: 'application/pdf',
+        doc: 'application/msword',
+        docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      }[extension];
+      const data = cleanData(body.data || (await blobs.get('data', { type: 'json' })) || {});
+      data.personal_info.resume = '/resume/download';
+      data.resume_details = details;
+      await blobs.set('resume', new Blob([file]), {
+        metadata: { contentType, filename: `sravan-karra-resume.${extension}` },
+      });
+      await blobs.setJSON('data', data);
+      return json(200, { ok: true, data });
+    }
+
+    if (method === 'POST' && action === 'delete_resume') {
+      const body = parseBody(event);
+      const data = cleanData(body.data || (await blobs.get('data', { type: 'json' })) || {});
+      data.personal_info.resume = '';
+      data.resume_details = null;
+      await blobs.setJSON('data', data);
+      await blobs.delete('resume');
+      return json(200, { ok: true, data });
     }
 
     if (method === 'PUT' && action === 'data') {

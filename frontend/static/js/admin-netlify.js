@@ -53,6 +53,19 @@
     return fileToDataUrlFromFile(input?.files?.[0]);
   }
 
+  function resumeFileToBase64(file) {
+    if (!file) return Promise.reject(new Error('Choose a resume file first.'));
+    if (file.size > 4 * 1024 * 1024) {
+      return Promise.reject(new Error('Resume must be under 4 MB.'));
+    }
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+      reader.onerror = () => reject(new Error('Could not read the resume file.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
   function isHttpImage(value) {
     return /^https?:\/\//i.test(String(value || '').trim());
   }
@@ -202,9 +215,12 @@
         email: value('email').trim(),
         phone: value('phone').trim(),
         profile_image: value('profile_image').trim(),
-        resume: (window.__portfolioData?.personal_info || {}).resume || '',
+        resume: (window.__portfolioData?.personal_info || {}).resume
+          || document.querySelector('#resume-current-slot .resume-current-actions a')?.getAttribute('href')
+          || '',
         languages: value('languages').trim(),
       },
+      resume_details: window.__portfolioData?.resume_details || null,
       skills,
       education,
       internships,
@@ -310,7 +326,36 @@
     set('email', info.email);
     set('phone', info.phone);
     set('languages', info.languages);
-    set('resume_url', info.resume && !String(info.resume).startsWith('/static/resumes/') ? info.resume : '');
+    set('resume_url', info.resume && !String(info.resume).startsWith('/static/resumes/') && info.resume !== '/resume/download' ? info.resume : '');
+  }
+
+  function renderResumeAdmin(data) {
+    const slot = document.getElementById('resume-current-slot');
+    if (!slot) return;
+    const resume = String(data.personal_info?.resume || '').trim();
+    if (!resume) {
+      slot.innerHTML = '<p class="resume-empty">No resume uploaded yet.</p>';
+      return;
+    }
+    const safeHref = /^https?:\/\//i.test(resume) || /^\/(?!\/)/.test(resume) ? resume : '';
+    slot.innerHTML = `
+      <div class="resume-current">
+        <div>
+          <strong>Current resume</strong>
+          <a href="${escapeHtml(safeHref)}" target="_blank" rel="noopener">${escapeHtml(resume)}</a>
+        </div>
+        <div class="resume-current-actions">
+          <a class="btn btn-secondary btn-small" href="${escapeHtml(safeHref)}" target="_blank" rel="noopener">
+            <i class="fas fa-eye"></i> View
+          </a>
+          <form action="/admin/delete_resume" method="POST" onsubmit="return confirm('Remove the resume from the site?')">
+            <button type="submit" class="btn btn-danger btn-small">
+              <i class="fas fa-trash"></i> Remove
+            </button>
+          </form>
+        </div>
+      </div>
+    `;
   }
 
   async function saveData(data, message = 'All changes saved successfully!') {
@@ -323,6 +368,7 @@
     window.__projectImageDrafts = {};
     fillPersonal(window.__portfolioData);
     renderLists(window.__portfolioData);
+    renderResumeAdmin(window.__portfolioData);
     showAlert(message, 'success');
   }
 
@@ -367,6 +413,7 @@
     } catch {
       window.__portfolioData = await collectCurrentData();
     }
+    renderResumeAdmin(window.__portfolioData);
 
     const saveForm = document.getElementById('save-all-form');
     if (saveForm) {
@@ -435,16 +482,39 @@
           form.reset();
           await saveData(data, 'Social link added successfully!');
         } else if (action.includes('upload_resume')) {
-          const resumeUrl = (form.resume_url?.value || '').trim();
-          if (!resumeUrl) {
-            showAlert('On the live site, paste a public resume URL.', 'error');
-            return;
+          const file = form.resume_file?.files?.[0];
+          if (file) {
+            const content = await resumeFileToBase64(file);
+            const uploaded = await request('upload_resume', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ filename: file.name, content, data }),
+            });
+            window.__portfolioData = uploaded.data;
+            fillPersonal(uploaded.data);
+            renderLists(uploaded.data);
+            renderResumeAdmin(uploaded.data);
+            showAlert('Resume uploaded and details updated.');
+          } else {
+            const resumeUrl = (form.resume_url?.value || '').trim();
+            if (!resumeUrl) {
+              showAlert('Choose a resume file or paste a public resume URL.', 'error');
+              return;
+            }
+            data.personal_info.resume = resumeUrl;
+            data.resume_details = null;
+            await saveData(data, 'Resume link saved.');
           }
-          data.personal_info.resume = resumeUrl;
-          await saveData(data, 'Resume link saved.');
         } else if (action.includes('delete_resume')) {
-          data.personal_info.resume = '';
-          await saveData(data, 'Resume removed from the site.');
+          const removed = await request('delete_resume', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ data }),
+          });
+          window.__portfolioData = removed.data;
+          fillPersonal(removed.data);
+          renderResumeAdmin(removed.data);
+          showAlert('Resume removed from the site.');
         }
       } catch (error) {
         showAlert(error.message, 'error');

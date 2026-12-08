@@ -93,7 +93,8 @@
 
         <section class="admin-section">
             <h2><i class="fas fa-file-pdf"></i> Resume</h2>
-            <p class="resume-help">The downloadable PDF uses your existing one-page resume template. Saving anything in this panel rebuilds that PDF from your details.{% if static_export %} On the live site, paste a public resume URL if you host the file yourself.{% endif %}</p>
+            <p class="resume-help">Upload a text-based PDF, DOC, or DOCX (up to 4 MB) to update the public resume page automatically, or paste a public resume URL.</p>
+            <div id="resume-current-slot">
             {% if data.personal_info.resume %}
             <div class="resume-current">
                 <div>
@@ -114,6 +115,7 @@
             {% else %}
             <p class="resume-empty">No resume uploaded yet.</p>
             {% endif %}
+            </div>
             <form action="{{ url_for('upload_resume') }}" method="POST" enctype="multipart/form-data" class="admin-form">
                 <div class="form-group">
                     <label for="resume_file">Upload resume file</label>
@@ -468,7 +470,7 @@
     </div>
 
     {% if static_export %}
-    <script src="{{ url_for('static', filename='js/admin-netlify.js') }}?v=4"></script>
+    <script src="{{ url_for('static', filename='js/admin-netlify.js') }}?v=7"></script>
     {% else %}
     <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
     {% endif %}

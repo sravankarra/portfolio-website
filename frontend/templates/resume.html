@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;1,400&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}?v=60">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}?v=67">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"></noscript>
 </head>
@@ -61,117 +61,128 @@
             <span></span><span></span><span></span><span></span><span></span>
             <span></span><span></span><span></span>
         </div>
+        <div class="resume-decorations" aria-hidden="true">
+            <i class="fas fa-pencil-alt resume-deco resume-deco-pencil"></i>
+            <i class="fas fa-headphones resume-deco resume-deco-headphones"></i>
+            <i class="fas fa-laptop resume-deco resume-deco-laptop"></i>
+            <i class="fas fa-graduation-cap resume-deco resume-deco-cap"></i>
+            <i class="fas fa-book-open resume-deco resume-deco-book"></i>
+        </div>
         <article class="resume-doc">
+            {% if static_export %}
+            <div class="resume-empty-state" role="status" aria-live="polite">
+                <i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i>
+                <p class="eyebrow">checking resume</p>
+                <p class="resume-empty-copy">Checking for a resume uploaded in the admin panel...</p>
+            </div>
+            {% elif resume_preview %}
             <header class="resume-head">
-                <div>
+                <div class="resume-heading">
                     <p class="eyebrow">curriculum vitae</p>
-                    <h1 class="hero-name">{% for part in (data.personal_info.name or 'Sravan Karra').split(' ') %}{{ part }}{% if not loop.last %}<br>{% endif %}{% endfor %}</h1>
+                    <h1 class="hero-name">{{ data.personal_info.name }}</h1>
                     {% if data.personal_info.title %}<p class="hero-sub">{{ data.personal_info.title }}</p>{% endif %}
                 </div>
-                <div class="resume-contacts">
-                    {% if data.personal_info.location %}<span><i class="fas fa-location-dot"></i> {{ data.personal_info.location }}</span>{% endif %}
-                    {% if contact_email %}<a class="hover-target" href="{{ contact_href }}" {% if contact_href.startswith('http') %}target="_blank" rel="noopener"{% endif %}><i class="fas fa-envelope"></i> {{ contact_email }}</a>{% endif %}
-                    {% if data.personal_info.phone %}<a class="hover-target" href="tel:{{ data.personal_info.phone }}"><i class="fas fa-phone"></i> {{ data.personal_info.phone }}</a>{% endif %}
-                    <div class="social-links">
-                        {% for social in data.social_links %}
-                        <a class="hover-target" href="{% if 'mail' in social.platform|lower or social.url.startswith('mailto:') %}{{ contact_href }}{% else %}{{ social.url }}{% endif %}" {% if not social.url.startswith('mailto:') and 'mail' not in social.platform|lower %}target="_blank" rel="noopener"{% endif %} aria-label="{{ social.platform }}"><i class="{{ social.icon }}"></i></a>
-                        {% endfor %}
-                    </div>
-                    {% if resume_preview %}
-                    <a class="text-link hover-target" href="{{ url_for('download_resume') }}">Download PDF</a>
-                    {% endif %}
-                </div>
+                {% if resume_preview %}
+                <a class="resume-download hover-target" href="{{ url_for('download_resume') }}">
+                    <span>Download</span><i class="fas fa-arrow-down"></i>
+                </a>
+                {% endif %}
             </header>
 
-            {% if data.personal_info.about %}
-            <section class="resume-block">
-                <p class="eyebrow">profile</p>
-                {% for para in about_paras %}
-                    {% if para.strip() %}<p>{{ para }}</p>{% endif %}
-                {% endfor %}
-            </section>
-            {% endif %}
-
-            <div class="resume-split">
-                {% if data.education %}
-                <section class="resume-block">
-                    <p class="eyebrow">education</p>
-                    {% for item in data.education %}
-                    <article class="education-card">
-                        <span class="education-period">{{ item.period }}</span>
-                        <h3>{{ item.degree }}</h3>
-                        <strong>{{ item.institution }}</strong>
-                        {% if item.description %}<p>{{ item.description }}</p>{% endif %}
-                    </article>
-                    {% endfor %}
-                </section>
-                {% endif %}
-
-                {% if data.skills %}
-                <section class="resume-block">
-                    <p class="eyebrow">skills</p>
-                    <div class="resume-skill-groups">
-                        {% for card in [
-                            {'title': 'Frontend', 'skills': grouped.frontend},
-                            {'title': 'Backend', 'skills': grouped.backend},
-                            {'title': 'Tools & Others', 'skills': grouped.tools}
-                        ] %}
-                        {% if card.skills %}
-                        <div>
-                            <h3>{{ card.title }}</h3>
-                            <ul>
-                                {% for skill in card.skills %}
-                                <li>{{ skill.name }}</li>
-                                {% endfor %}
-                            </ul>
-                        </div>
+            <div class="resume-layout">
+                <aside class="resume-sidebar">
+                    <section class="resume-side-block">
+                        <p class="eyebrow">contact</p>
+                        {% if data.personal_info.location %}<span class="resume-contact-item"><i class="fas fa-location-dot"></i>{{ data.personal_info.location }}</span>{% endif %}
+                        {% if contact_email %}<a class="resume-contact-item hover-target" href="{{ contact_href }}"><i class="fas fa-envelope"></i>{{ contact_email }}</a>{% endif %}
+                        {% if data.personal_info.phone %}<a class="resume-contact-item hover-target" href="tel:{{ data.personal_info.phone }}"><i class="fas fa-phone"></i>{{ data.personal_info.phone }}</a>{% endif %}
+                        {% for social in data.social_links %}
+                        {% if not ('mail' in social.platform|lower or social.url.startswith('mailto:')) %}
+                        <a class="resume-contact-item hover-target" href="{{ social.url }}" target="_blank" rel="noopener"><i class="{{ social.icon }}"></i>{{ social.platform }}</a>
                         {% endif %}
                         {% endfor %}
-                    </div>
-                </section>
-                {% endif %}
-            </div>
+                    </section>
 
-            {% if data.internships %}
-            <section class="resume-block">
-                <p class="eyebrow">internships</p>
-                {% for item in data.internships %}
-                <article class="resume-project">
-                    <div class="resume-project-top">
-                        <h3>{{ item.title }}</h3>
-                        {% if item.period %}<span class="education-period">{{ item.period }}</span>{% endif %}
-                    </div>
-                    {% if item.bullets %}
-                    <ul class="resume-tech">
-                        {% for bullet in item.bullets %}<li>{{ bullet }}</li>{% endfor %}
-                    </ul>
-                    {% endif %}
-                </article>
-                {% endfor %}
-            </section>
-            {% endif %}
-
-            {% if data.projects %}
-            <section class="resume-block">
-                <p class="eyebrow">projects</p>
-                {% for project in data.projects %}
-                <article class="resume-project">
-                    <div class="resume-project-top">
-                        <h3>{{ project.title }}</h3>
-                        <div class="resume-actions">
-                            {% if project.live %}<a class="work-action hover-target" href="{{ project.live }}" {% if project.live.startswith('http') %}target="_blank" rel="noopener"{% endif %}><i class="fas fa-up-right-from-square"></i> Live</a>{% endif %}
-                            {% if project.github %}<a class="work-action hover-target" href="{{ project.github }}" target="_blank" rel="noopener"><i class="fab fa-github"></i> GitHub</a>{% endif %}
+                    {% if data.skills %}
+                    <section class="resume-side-block">
+                        <p class="eyebrow">expertise</p>
+                        <div class="resume-skill-tags">
+                            {% for skill in data.skills %}<span>{{ skill.name }}</span>{% endfor %}
                         </div>
-                    </div>
-                    {% if project.description %}<p>{{ project.description }}</p>{% endif %}
-                    {% if project.technologies %}
-                    <ul class="resume-tech">
-                        {% for tech in project.technologies %}<li>{{ tech }}</li>{% endfor %}
-                    </ul>
+                    </section>
                     {% endif %}
-                </article>
-                {% endfor %}
-            </section>
+
+                    {% if data.personal_info.languages %}
+                    <section class="resume-side-block">
+                        <p class="eyebrow">languages</p>
+                        <p class="resume-side-copy">{{ data.personal_info.languages }}</p>
+                    </section>
+                    {% endif %}
+                </aside>
+
+                <main class="resume-main">
+                    {% if data.personal_info.about %}
+                    <section class="resume-content-block resume-profile-card">
+                        <p class="eyebrow">profile</p>
+                        {% for para in about_paras %}
+                            {% if para.strip() %}<p>{{ para }}</p>{% endif %}
+                        {% endfor %}
+                    </section>
+                    {% endif %}
+
+                    {% if data.internships %}
+                    <section class="resume-content-block">
+                        <p class="eyebrow">experience</p>
+                        <div class="resume-timeline">
+                            {% for item in data.internships %}
+                            <article class="resume-timeline-item">
+                                <span class="resume-period">{{ item.period }}</span>
+                                <h3>{{ item.title }}</h3>
+                                {% if item.bullets %}<ul>{% for bullet in item.bullets %}<li>{{ bullet }}</li>{% endfor %}</ul>{% endif %}
+                            </article>
+                            {% endfor %}
+                        </div>
+                    </section>
+                    {% endif %}
+
+                    {% if data.projects %}
+                    <section class="resume-content-block">
+                        <p class="eyebrow">selected projects</p>
+                        <div class="resume-project-grid">
+                            {% for project in data.projects %}
+                            <article class="resume-project-card">
+                                <h3>{{ project.title }}</h3>
+                                {% if project.description %}<p>{{ project.description }}</p>{% endif %}
+                                {% if project.technologies %}<div class="resume-skill-tags">{% for tech in project.technologies %}<span>{{ tech }}</span>{% endfor %}</div>{% endif %}
+                            </article>
+                            {% endfor %}
+                        </div>
+                    </section>
+                    {% endif %}
+
+                    {% if data.education %}
+                    <section class="resume-content-block">
+                        <p class="eyebrow">education</p>
+                        <div class="resume-timeline">
+                            {% for item in data.education %}
+                            <article class="resume-timeline-item">
+                                <span class="resume-period">{{ item.period }}</span>
+                                <h3>{{ item.degree }}</h3>
+                                <strong>{{ item.institution }}</strong>
+                                {% if item.description %}<p>{{ item.description }}</p>{% endif %}
+                            </article>
+                            {% endfor %}
+                        </div>
+                    </section>
+                    {% endif %}
+                </main>
+            </div>
+            {% else %}
+            <div class="resume-empty-state" role="status">
+                <i class="fas fa-file-pdf" aria-hidden="true"></i>
+                <p class="eyebrow">no resume uploaded</p>
+                <p class="resume-empty-copy">No resume was found. Upload a PDF, DOC, or DOCX in the admin panel to display it here.</p>
+            </div>
             {% endif %}
         </article>
         <footer>
@@ -184,6 +195,9 @@
     <div class="cursor2" id="cursor2"></div>
     <div class="cursor3" id="cursor3"></div>
     <div class="admin-settings-trigger hover-target" onclick="window.location.href='{% if static_export %}/admin-login.html{% else %}{{ url_for('admin_login_page') }}{% endif %}'" title="Admin settings"><i class="fas fa-cog"></i></div>
-    <script src="{{ url_for('static', filename='js/script.js') }}?v=31"></script>
+    <script src="{{ url_for('static', filename='js/script.js') }}?v=32"></script>
+    {% if static_export %}
+    <script src="{{ url_for('static', filename='js/live-resume.js') }}?v=7"></script>
+    {% endif %}
 </body>
 </html>

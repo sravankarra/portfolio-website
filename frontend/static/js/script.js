@@ -195,7 +195,7 @@ scrollBanner();
 const cursor = document.getElementById('cursor');
 const cursor2 = document.getElementById('cursor2');
 const cursor3 = document.getElementById('cursor3');
-const canCursor = cursor && cursor2 && cursor3 && window.matchMedia('(pointer: fine)').matches && window.innerWidth > 1200;
+const canCursor = cursor && cursor2 && cursor3 && window.matchMedia('(pointer: fine)').matches;
 
 if (canCursor) {
   document.addEventListener('mousemove', (event) => {

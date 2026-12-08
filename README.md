@@ -49,3 +49,5 @@ node backend/seed_live_data.mjs
 ## Admin
 
 Keep `.env`, `backend/admin_auth.json`, and `.secret_key` private. Copy `.env.example` for the variable names.
+
+On the live Netlify admin, PDF, DOC, and DOCX resumes up to 4 MB can be uploaded. Text is extracted in the Netlify function and used to refresh the designed `/resume` page; PDF files must contain searchable text (image-only scans are not OCR-processed).

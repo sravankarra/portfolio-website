@@ -9,6 +9,12 @@
 [functions]
   directory = "netlify/functions"
 
+[functions."admin"]
+  included_files = ["node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"]
+
+[functions."portfolio"]
+  included_files = ["node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"]
+
 [[redirects]]
   from = "/api/portfolio"
   to = "/.netlify/functions/portfolio"
@@ -31,5 +37,15 @@
 
 [[redirects]]
   from = "/resume"
-  to = "/static/resumes/sravan-karra-resume.pdf"
+  to = "/resume.html"
+  status = 200
+
+  [[redirects]]
+  from = "/resume/download"
+  to = "/.netlify/functions/resume"
+  status = 200
+
+  [[redirects]]
+  from = "/static/resumes/*"
+  to = "/.netlify/functions/resume"
   status = 200

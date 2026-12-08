@@ -1,5 +1,4 @@
 """Build a static copy of the public portfolio for Netlify."""
-import json
 import os
 import shutil
 import sys
@@ -13,7 +12,7 @@ os.environ['STATIC_EXPORT'] = '1'
 
 from flask import render_template
 
-from app import DATA_FILE, FRONTEND_DIR, ROOT_DIR as APP_ROOT, app, load_data
+from app import FRONTEND_DIR, ROOT_DIR as APP_ROOT, app, load_data
 
 DIST = Path(APP_ROOT) / 'dist'
 
@@ -23,7 +22,11 @@ def main():
         shutil.rmtree(DIST)
     DIST.mkdir()
 
-    shutil.copytree(Path(FRONTEND_DIR) / 'static', DIST / 'static')
+    shutil.copytree(
+        Path(FRONTEND_DIR) / 'static',
+        DIST / 'static',
+        ignore=shutil.ignore_patterns('resumes'),
+    )
 
     client = app.test_client()
     html = client.get('/').get_data(as_text=True)
@@ -41,19 +44,8 @@ def main():
                 encoding='utf-8',
             )
 
-    resume = '/static/resumes/sravan-karra-resume.pdf'
-    if Path(DATA_FILE).exists():
-        with open(DATA_FILE, encoding='utf-8') as data_file:
-            data = json.load(data_file)
-        resume = ((data.get('personal_info') or {}).get('resume') or resume).strip() or resume
-
     resume_html = client.get('/resume').get_data(as_text=True)
     (DIST / 'resume.html').write_text(resume_html, encoding='utf-8')
-
-    resume_target = resume if resume.startswith(('http://', 'https://', '/')) else f'/{resume}'
-    local_resume = DIST / resume_target.lstrip('/').replace('/', os.sep)
-    if not resume.startswith(('http://', 'https://')) and not local_resume.is_file():
-        resume_target = '/resume.html'
 
     (DIST / '_redirects').write_text(
         '\n'.join([
@@ -62,7 +54,7 @@ def main():
             '/admin /admin.html 200',
             '/admin_login_page /admin-login.html 200',
             '/resume /resume.html 200',
-            f'/resume/download {resume_target} 302',
+            '/resume/download /.netlify/functions/resume 200',
             '',
         ]),
         encoding='utf-8',
